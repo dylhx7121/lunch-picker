@@ -230,6 +230,8 @@ const b64bytes = t => Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/
 async function importFromHash() {
   const h = location.hash;
   if (!h.startsWith("#z=") && !h.startsWith("#d=")) return;
+  // 같은 링크로 이미 가져왔다면 다시 덮어쓰지 않는다 (내가 지운 식당이 되살아나지 않도록)
+  if (localStorage.getItem("lunch.hash") === h && restaurants.length) return;
   try {
     let bytes = b64bytes(decodeURIComponent(h.slice(3)));
     if (h.startsWith("#z=")) {
@@ -240,9 +242,10 @@ async function importFromHash() {
     if (Array.isArray(data.r)) {
       restaurants = data.r.filter(r => r && r.name);
       save(KEY_R, restaurants);
+      localStorage.setItem("lunch.hash", h);
     }
   } catch (e) { console.warn("링크 가져오기 실패", e); }
-  window.history.replaceState(null, "", location.pathname + location.search);
+  // 주소의 #z=... 는 일부러 그대로 둔다: 홈 화면에 추가하거나 북마크해도 목록이 따라가도록.
 }
 
 renderCats(); renderHistory(); renderList();
