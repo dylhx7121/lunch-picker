@@ -18,11 +18,23 @@
   .chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
   button.main { width:100%; margin-top:14px; padding:14px; font-size:17px; font-weight:700; border:0; border-radius:12px; background:var(--accent); color:#fff; cursor:pointer; }
   button.ghost { border:1px solid var(--line); background:#fff; border-radius:10px; padding:10px 14px; font-size:14px; cursor:pointer; }
-  #result { text-align:center; display:none; }
-  #result .name { font-size:28px; font-weight:800; margin:6px 0; }
-  #result .meta { color:var(--sub); font-size:14px; }
-  #result .note { color:var(--accent); font-size:13px; margin-top:8px; }
+  #result { display:none; padding:0; overflow:hidden; border:2px solid var(--accent); }
+  #result .top { background:linear-gradient(135deg,#fff4e6,#ffe8cc); padding:22px 18px 16px; text-align:center; }
+  #result .emoji { font-size:44px; line-height:1; }
+  #result .name { font-size:26px; font-weight:800; margin:8px 0 4px; word-break:keep-all; }
+  #result .desc { color:#6b5b45; font-size:15px; }
+  #result .tags { margin-top:10px; display:flex; gap:6px; justify-content:center; flex-wrap:wrap; }
+  #result .tag { background:#fff; border-radius:999px; padding:3px 10px; font-size:12px; color:#7a5c2e; }
+  #result .body { padding:14px 18px 18px; }
+  #result .menus { margin:0 0 4px; }
+  #result .menus li { padding:7px 0; }
+  #result .menus b { font-weight:600; }
+  #result .menus span { color:var(--sub); font-size:14px; white-space:nowrap; margin-left:10px; }
+  #result .nomenu { color:var(--sub); font-size:14px; text-align:center; padding:6px 0; }
+  #result .note { color:var(--accent); font-size:13px; margin:8px 0 0; text-align:center; }
+  #result a.map { display:block; text-align:center; font-size:13px; color:var(--sub); margin-top:10px; }
   .row { display:flex; gap:8px; justify-content:center; margin-top:14px; }
+  .row button { flex:1; }
   ul { list-style:none; margin:0; padding:0; }
   li { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); font-size:15px; }
   li:last-child { border-bottom:0; }
@@ -39,7 +51,7 @@
 <body>
 <main>
   <h1>🍚 오늘 뭐 먹지?</h1>
-  <div class="sub">식권대장 가맹점 중에서 골라드려요. 최근 <span id="daysLabel">5</span>일 안에 먹은 곳은 빼고요.</div>
+  <div class="sub">회사 근처 식당 중에서 골라드려요. 최근 <span id="daysLabel">5</span>일 안에 먹은 곳은 빼고요.</div>
 
   <section>
     <h2>오늘 땡기는 카테고리</h2>
@@ -48,12 +60,20 @@
   </section>
 
   <section id="result">
-    <div class="meta" id="rCat"></div>
-    <div class="name" id="rName"></div>
-    <div class="note" id="rNote"></div>
-    <div class="row">
-      <button class="ghost" id="again">🔄 다른 곳</button>
-      <button class="ghost" id="eat" style="background:var(--accent);color:#fff;border-color:var(--accent)">✅ 여기서 먹을래요</button>
+    <div class="top">
+      <div class="emoji" id="rEmoji"></div>
+      <div class="name" id="rName"></div>
+      <div class="desc" id="rDesc"></div>
+      <div class="tags" id="rTags"></div>
+    </div>
+    <div class="body">
+      <ul class="menus" id="rMenus"></ul>
+      <div class="note" id="rNote"></div>
+      <div class="row">
+        <button class="ghost" id="again">🔄 다른 곳</button>
+        <button class="ghost" id="eat" style="background:var(--accent);color:#fff;border-color:var(--accent)">✅ 여기서 먹을래요</button>
+      </div>
+      <a class="map" id="rMap" target="_blank" rel="noopener">카카오맵에서 보기 ›</a>
     </div>
   </section>
 
@@ -85,6 +105,7 @@
 
 <script>
 const CATS = ["한식","중식","일식","양식","분식","국물","면","고기","샐러드·가벼운","기타"];
+const EMOJI = {"한식":"🍚","중식":"🥟","일식":"🍣","양식":"🍝","분식":"🍢","국물":"🍲","면":"🍜","고기":"🥩","샐러드·가벼운":"🥗","기타":"🍽️"};
 const EXCLUDE_DAYS = 5;
 const KEY_R = "lunch.restaurants", KEY_H = "lunch.history";
 
@@ -138,9 +159,22 @@ function pick() {
 function showResult(r, note) {
   current = r;
   $("result").style.display = "block";
-  $("rName").textContent = r ? r.name : "😢";
-  $("rCat").textContent = r ? r.cat : "";
+  $("rEmoji").textContent = r ? (EMOJI[r.cat] || "🍽️") : "😢";
+  $("rName").textContent = r ? r.name : "추천할 곳이 없어요";
+  $("rDesc").textContent = r ? (r.d || "") : "";
+  const tags = [];
+  if (r) {
+    tags.push(r.cat);
+    if (r.k !== undefined) tags.push(r.k < 30 ? "🏢 같은 건물" : `🚶 ${r.k}m`);
+    if (r.s) tags.push(`⭐ ${r.s}${r.n ? ` (${r.n})` : ""}`);
+  }
+  $("rTags").innerHTML = tags.map(t => `<span class="tag">${esc(t)}</span>`).join("");
+  $("rMenus").innerHTML = r && r.m && r.m.length
+    ? r.m.slice(0, 4).map(([n, p]) => `<li><b>${esc(n)}</b>${p ? `<span>${p.toLocaleString()}원</span>` : ""}</li>`).join("")
+    : (r ? `<div class="nomenu">메뉴 정보가 아직 없어요</div>` : "");
   $("rNote").textContent = note || "";
+  $("rMap").style.display = r && r.u ? "" : "none";
+  if (r && r.u) $("rMap").href = "https://place.map.kakao.com/" + r.u;
   $("eat").style.display = $("again").style.display = r ? "" : "none";
 }
 
@@ -191,22 +225,28 @@ $("bulkAdd").onclick = () => {
 $("clearHist").onclick = () => { if (confirm("먹은 기록을 모두 지울까요?")) { history = []; save(KEY_H, history); renderHistory(); } };
 
 
-// 개인 링크(#d=...)로 열면 식당 목록을 가져와 저장한다. 목록은 주소의 # 뒷부분에만 있어 서버로 전송되지 않는다.
-(function importFromHash() {
-  if (!location.hash.startsWith("#d=")) return;
+// 개인 링크(#z=...)로 열면 식당 목록을 가져와 저장한다. 목록은 주소의 # 뒷부분에만 있어 서버로 전송되지 않는다.
+const b64bytes = t => Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+async function importFromHash() {
+  const h = location.hash;
+  if (!h.startsWith("#z=") && !h.startsWith("#d=")) return;
   try {
-    const bin = atob(decodeURIComponent(location.hash.slice(3)));
-    const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+    let bytes = b64bytes(decodeURIComponent(h.slice(3)));
+    if (h.startsWith("#z=")) {
+      const ds = new DecompressionStream("deflate-raw");
+      bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer());
+    }
+    const data = JSON.parse(new TextDecoder().decode(bytes));
     if (Array.isArray(data.r)) {
       restaurants = data.r.filter(r => r && r.name);
       save(KEY_R, restaurants);
     }
   } catch (e) { console.warn("링크 가져오기 실패", e); }
   window.history.replaceState(null, "", location.pathname + location.search);
-})();
+}
 
 renderCats(); renderHistory(); renderList();
-if (!restaurants.length) $("manage").open = true;
+importFromHash().then(() => { renderList(); if (!restaurants.length) $("manage").open = true; });
 </script>
 </body>
 </html>
