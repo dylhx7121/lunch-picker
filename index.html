@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오늘 뭐 먹지?</title>
+<style>
+  :root { --bg:#faf7f2; --card:#fff; --ink:#2b2b2b; --sub:#8a8478; --accent:#e8590c; --line:#ece6da; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; }
+  main { max-width:480px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .sub { color:var(--sub); font-size:14px; margin-bottom:20px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:16px; }
+  h2 { font-size:15px; margin:0 0 12px; color:var(--sub); font-weight:600; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { border:1px solid var(--line); background:#fff; border-radius:999px; padding:8px 14px; font-size:15px; cursor:pointer; }
+  .chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.main { width:100%; margin-top:14px; padding:14px; font-size:17px; font-weight:700; border:0; border-radius:12px; background:var(--accent); color:#fff; cursor:pointer; }
+  button.ghost { border:1px solid var(--line); background:#fff; border-radius:10px; padding:10px 14px; font-size:14px; cursor:pointer; }
+  #result { text-align:center; display:none; }
+  #result .name { font-size:28px; font-weight:800; margin:6px 0; }
+  #result .meta { color:var(--sub); font-size:14px; }
+  #result .note { color:var(--accent); font-size:13px; margin-top:8px; }
+  .row { display:flex; gap:8px; justify-content:center; margin-top:14px; }
+  ul { list-style:none; margin:0; padding:0; }
+  li { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); font-size:15px; }
+  li:last-child { border-bottom:0; }
+  li small { color:var(--sub); margin-left:6px; }
+  li button { border:0; background:none; color:var(--sub); font-size:18px; cursor:pointer; }
+  textarea, input, select { width:100%; font-size:15px; padding:10px; border:1px solid var(--line); border-radius:10px; font-family:inherit; }
+  .empty { color:var(--sub); font-size:14px; text-align:center; padding:8px 0; }
+  .addrow { display:flex; gap:8px; margin-bottom:10px; }
+  .addrow input { flex:2; } .addrow select { flex:1; }
+  details summary { cursor:pointer; font-size:15px; font-weight:600; }
+  .tools { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🍚 오늘 뭐 먹지?</h1>
+  <div class="sub">식권대장 가맹점 중에서 골라드려요. 최근 <span id="daysLabel">5</span>일 안에 먹은 곳은 빼고요.</div>
+
+  <section>
+    <h2>오늘 땡기는 카테고리</h2>
+    <div class="chips" id="cats"></div>
+    <button class="main" id="pick">추천받기</button>
+  </section>
+
+  <section id="result">
+    <div class="meta" id="rCat"></div>
+    <div class="name" id="rName"></div>
+    <div class="note" id="rNote"></div>
+    <div class="row">
+      <button class="ghost" id="again">🔄 다른 곳</button>
+      <button class="ghost" id="eat" style="background:var(--accent);color:#fff;border-color:var(--accent)">✅ 여기서 먹을래요</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>최근 먹은 곳</h2>
+    <ul id="history"></ul>
+  </section>
+
+  <section>
+    <details id="manage">
+      <summary>식당 목록 관리 (<span id="count">0</span>곳)</summary>
+      <div style="margin-top:14px">
+        <div class="addrow">
+          <input id="newName" placeholder="식당 이름">
+          <select id="newCat"></select>
+        </div>
+        <button class="ghost" id="add" style="width:100%">추가</button>
+        <p class="sub" style="margin:14px 0 6px">여러 곳 한번에 추가 (한 줄에 <b>이름, 카테고리</b>)</p>
+        <textarea id="bulk" rows="4" placeholder="김밥천국, 분식&#10;봉추찜닭, 한식"></textarea>
+        <button class="ghost" id="bulkAdd" style="width:100%;margin-top:8px">한번에 추가</button>
+        <ul id="list" style="margin-top:14px"></ul>
+        <div class="tools">
+          <button class="ghost" id="clearHist">먹은 기록 지우기</button>
+        </div>
+      </div>
+    </details>
+  </section>
+</main>
+
+<script>
+const CATS = ["한식","중식","일식","양식","분식","국물","면","고기","샐러드·가벼운","기타"];
+const EXCLUDE_DAYS = 5;
+const KEY_R = "lunch.restaurants", KEY_H = "lunch.history";
+
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+let restaurants = load(KEY_R, []);   // [{name, cat}]
+let history = load(KEY_H, []);       // [{name, date:"YYYY-MM-DD"}]
+let selected = "아무거나";
+let shown = new Set();               // 이번 추천 세션에서 이미 보여준 곳
+let current = null;
+
+const $ = id => document.getElementById(id);
+const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
+const daysAgo = s => Math.round((new Date(today()) - new Date(s)) / 86400000);
+
+$("daysLabel").textContent = EXCLUDE_DAYS;
+
+function renderCats() {
+  $("cats").innerHTML = "";
+  ["아무거나", ...CATS].forEach(c => {
+    const b = document.createElement("button");
+    b.className = "chip" + (c === selected ? " on" : "");
+    b.textContent = c;
+    b.onclick = () => { selected = c; shown.clear(); renderCats(); };
+    $("cats").appendChild(b);
+  });
+  $("newCat").innerHTML = CATS.map(c => `<option>${c}</option>`).join("");
+}
+
+function recentNames() {
+  return new Set(history.filter(h => daysAgo(h.date) < EXCLUDE_DAYS).map(h => h.name));
+}
+
+function pick() {
+  const inCat = restaurants.filter(r => selected === "아무거나" || r.cat === selected);
+  if (!inCat.length) return showResult(null, "이 카테고리에 등록된 식당이 없어요. 아래 '식당 목록 관리'에서 추가해 주세요.");
+  const recent = recentNames();
+  let pool = inCat.filter(r => !recent.has(r.name) && !shown.has(r.name));
+  let note = "";
+  if (!pool.length) {
+    // 최근 먹은 곳 제외 + 이미 보여준 곳 제외하면 없을 때: 보여준 기록 초기화
+    shown.clear();
+    pool = inCat.filter(r => !recent.has(r.name));
+  }
+  if (!pool.length) { pool = inCat; note = `이 카테고리는 전부 최근 ${EXCLUDE_DAYS}일 안에 드셨어요. 그래도 골라봤어요!`; }
+  const r = pool[Math.floor(Math.random() * pool.length)];
+  shown.add(r.name);
+  showResult(r, note);
+}
+
+function showResult(r, note) {
+  current = r;
+  $("result").style.display = "block";
+  $("rName").textContent = r ? r.name : "😢";
+  $("rCat").textContent = r ? r.cat : "";
+  $("rNote").textContent = note || "";
+  $("eat").style.display = $("again").style.display = r ? "" : "none";
+}
+
+function renderHistory() {
+  const items = [...history].reverse().slice(0, 7);
+  $("history").innerHTML = items.length ? items.map(h => {
+    const d = daysAgo(h.date);
+    return `<li><span>${esc(h.name)}</span><small>${d === 0 ? "오늘" : d + "일 전"}</small></li>`;
+  }).join("") : `<div class="empty">아직 기록이 없어요</div>`;
+}
+
+function renderList() {
+  $("count").textContent = restaurants.length;
+  $("list").innerHTML = restaurants.length ? restaurants.map((r, i) =>
+    `<li><span>${esc(r.name)}<small>${esc(r.cat)}</small></span><button data-i="${i}" title="삭제">✕</button></li>`
+  ).join("") : `<div class="empty">식당을 추가해 주세요</div>`;
+  $("list").querySelectorAll("button").forEach(b => b.onclick = () => {
+    restaurants.splice(+b.dataset.i, 1); save(KEY_R, restaurants); renderList();
+  });
+}
+
+const esc = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function addRestaurant(name, cat) {
+  name = name.trim(); cat = (cat || "기타").trim();
+  if (!name || restaurants.some(r => r.name === name)) return false;
+  restaurants.push({ name, cat: CATS.includes(cat) ? cat : "기타" });
+  return true;
+}
+
+$("pick").onclick = () => { shown.clear(); pick(); };
+$("again").onclick = pick;
+$("eat").onclick = () => {
+  if (!current) return;
+  history = history.filter(h => !(h.name === current.name && h.date === today()));
+  history.push({ name: current.name, date: today() });
+  save(KEY_H, history.slice(-200));
+  $("rNote").textContent = "맛있게 드세요! 🍽️";
+  renderHistory();
+};
+$("add").onclick = () => {
+  if (addRestaurant($("newName").value, $("newCat").value)) { save(KEY_R, restaurants); $("newName").value = ""; renderList(); }
+};
+$("bulkAdd").onclick = () => {
+  $("bulk").value.split("\n").forEach(line => { const [n, c] = line.split(/[,\t]/); if (n) addRestaurant(n, c); });
+  save(KEY_R, restaurants); $("bulk").value = ""; renderList();
+};
+$("clearHist").onclick = () => { if (confirm("먹은 기록을 모두 지울까요?")) { history = []; save(KEY_H, history); renderHistory(); } };
+
+
+// 개인 링크(#d=...)로 열면 식당 목록을 가져와 저장한다. 목록은 주소의 # 뒷부분에만 있어 서버로 전송되지 않는다.
+(function importFromHash() {
+  if (!location.hash.startsWith("#d=")) return;
+  try {
+    const bin = atob(decodeURIComponent(location.hash.slice(3)));
+    const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+    if (Array.isArray(data.r)) {
+      restaurants = data.r.filter(r => r && r.name);
+      save(KEY_R, restaurants);
+    }
+  } catch (e) { console.warn("링크 가져오기 실패", e); }
+  window.history.replaceState(null, "", location.pathname + location.search);
+})();
+
+renderCats(); renderHistory(); renderList();
+if (!restaurants.length) $("manage").open = true;
+</script>
+</body>
+</html>
