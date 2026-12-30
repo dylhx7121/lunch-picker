@@ -2,136 +2,175 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fcf8e8">
 <title>오늘 뭐 먹지?</title>
 <style>
-  :root { --bg:#faf7f2; --card:#fff; --ink:#2b2b2b; --sub:#8a8478; --accent:#e8590c; --line:#ece6da; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; }
-  main { max-width:480px; margin:0 auto; padding:24px 16px 64px; }
-  h1 { font-size:24px; margin:0 0 4px; }
-  .sub { color:var(--sub); font-size:14px; margin-bottom:20px; }
-  section { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:16px; }
-  h2 { font-size:15px; margin:0 0 12px; color:var(--sub); font-weight:600; }
-  .chips { display:flex; flex-wrap:wrap; gap:8px; }
-  .chip { border:1px solid var(--line); background:#fff; border-radius:999px; padding:8px 14px; font-size:15px; cursor:pointer; }
-  .chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
-  button.main { width:100%; margin-top:14px; padding:14px; font-size:17px; font-weight:700; border:0; border-radius:12px; background:var(--accent); color:#fff; cursor:pointer; }
-  button.ghost { border:1px solid var(--line); background:#fff; border-radius:10px; padding:10px 14px; font-size:14px; cursor:pointer; }
-  #result { display:none; padding:0; overflow:hidden; border:2px solid var(--accent); }
-  #result .top { background:linear-gradient(135deg,#fff4e6,#ffe8cc); padding:22px 18px 16px; text-align:center; }
-  #result .emoji { font-size:44px; line-height:1; }
-  #result .name { font-size:26px; font-weight:800; margin:8px 0 4px; word-break:keep-all; }
-  #result .desc { color:#6b5b45; font-size:15px; }
-  #result .tags { margin-top:10px; display:flex; gap:6px; justify-content:center; flex-wrap:wrap; }
-  #result .tag { background:#fff; border-radius:999px; padding:3px 10px; font-size:12px; color:#7a5c2e; }
-  #result .body { padding:14px 18px 18px; }
-  #result .menus { margin:0 0 4px; }
-  #result .menus li { padding:7px 0; }
-  #result .menus b { font-weight:600; }
-  #result .menus span { color:var(--sub); font-size:14px; white-space:nowrap; margin-left:10px; }
-  #result .nomenu { color:var(--sub); font-size:14px; text-align:center; padding:6px 0; }
-  #result .note { color:var(--accent); font-size:13px; margin:8px 0 0; text-align:center; }
-  #result a.map { display:block; text-align:center; font-size:13px; color:var(--sub); margin-top:10px; }
-  .row { display:flex; gap:8px; justify-content:center; margin-top:14px; }
-  .row button { flex:1; }
-  ul { list-style:none; margin:0; padding:0; }
-  li { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); font-size:15px; }
-  li:last-child { border-bottom:0; }
-  li small { color:var(--sub); margin-left:6px; }
-  li button { border:0; background:none; color:var(--sub); font-size:18px; cursor:pointer; }
-  textarea, input, select { width:100%; font-size:15px; padding:10px; border:1px solid var(--line); border-radius:10px; font-family:inherit; }
-  .empty { color:var(--sub); font-size:14px; text-align:center; padding:8px 0; }
-  .addrow { display:flex; gap:8px; margin-bottom:10px; }
-  .addrow input { flex:2; } .addrow select { flex:1; }
-  details summary { cursor:pointer; font-size:15px; font-weight:600; }
-  .tools { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  :root {
+    --bg:#fcf8e8; --card:#fffdf3; --ink:#1d1b16; --sub:#8c8573; --line:#ebe4cc;
+    --navy:#403f8a; --brown:#7b5a2e; --shadow:0 8px 18px rgba(96,72,28,.13), 0 1px 0 rgba(255,255,255,.9) inset;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif; }
+  main { max-width:480px; margin:0 auto; padding:calc(env(safe-area-inset-top) + 22px) 22px calc(env(safe-area-inset-bottom) + 110px); min-height:100vh; }
+  .view { display:none; } .view.on { display:block; }
+
+  h1 { font-size:24px; font-weight:800; margin:6px 0 4px; letter-spacing:-.5px; }
+  .lead { color:var(--sub); font-size:14px; margin:0 0 22px; }
+
+  /* 카테고리 탭: 선택하면 밑줄 */
+  .tabs { display:flex; gap:22px; overflow-x:auto; padding:2px 22px 10px; margin:0 -22px; scrollbar-width:none; }
+  .tabs::-webkit-scrollbar { display:none; }
+  .tab { flex:none; border:0; background:none; font-size:16px; color:var(--sub); padding:6px 0 7px; cursor:pointer; border-bottom:2px solid transparent; font-family:inherit; }
+  .tab.on { color:var(--ink); font-weight:700; border-bottom-color:var(--ink); }
+
+  /* 카테고리 동그라미 미리보기 */
+  .bubbles { display:flex; justify-content:space-around; margin:18px 0 6px; }
+  .bubble { text-align:center; font-size:12px; color:var(--ink); width:30%; }
+  .bubble i { display:flex; width:66px; height:66px; margin:0 auto 8px; border-radius:50%; background:var(--card); box-shadow:var(--shadow); align-items:center; justify-content:center; font-style:normal; font-size:32px; }
+
+  .pill { display:block; width:100%; border:0; border-radius:999px; padding:15px; font-size:16px; font-weight:700; font-family:inherit; cursor:pointer; letter-spacing:.2px; }
+  .pill.navy { background:var(--navy); color:#fff; box-shadow:0 6px 14px rgba(64,63,138,.28); }
+  .pill.brown { background:var(--brown); color:#fff; box-shadow:0 6px 14px rgba(123,90,46,.3); }
+  .pill.line { background:var(--card); color:var(--ink); box-shadow:var(--shadow); }
+  .pill.small { padding:11px 18px; font-size:14px; width:auto; display:inline-block; }
+
+  .card { background:var(--card); border-radius:28px; box-shadow:var(--shadow); padding:20px; }
+
+  /* 결과 카드 */
+  #result { display:none; margin-top:22px; padding:26px 22px 20px; text-align:center; }
+  #result .pic { width:104px; height:104px; margin:0 auto 14px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #fff, #f5ecd0); box-shadow:var(--shadow); display:flex; align-items:center; justify-content:center; font-size:56px; }
+  #result .name { font-size:24px; font-weight:800; letter-spacing:-.5px; word-break:keep-all; }
+  #result .desc { color:var(--sub); font-size:14.5px; margin-top:6px; }
+  #result .tags { margin-top:14px; display:flex; gap:6px; justify-content:center; flex-wrap:wrap; }
+  #result .tag { border:1px solid var(--line); border-radius:999px; padding:4px 11px; font-size:12px; color:#6a604b; background:#fffefa; }
+  .menus { list-style:none; margin:20px 0 4px; padding:0; text-align:left; }
+  .menus li { display:flex; justify-content:space-between; gap:12px; padding:11px 2px; border-top:1px dashed var(--line); font-size:15px; }
+  .menus b { font-weight:600; } .menus span { color:var(--brown); font-weight:600; white-space:nowrap; }
+  .nomenu { color:var(--sub); font-size:14px; padding:12px 0 4px; }
+  .note { color:var(--navy); font-size:13px; margin:10px 0 0; }
+  .row { display:flex; gap:10px; margin-top:16px; }
+  .row .pill { flex:1; }
+  a.map { display:inline-block; margin-top:14px; font-size:13px; color:var(--sub); text-decoration:none; }
+
+  /* 목록(기록·식당) */
+  .item { display:flex; align-items:center; gap:14px; background:var(--card); border-radius:22px; box-shadow:var(--shadow); padding:13px 16px; margin-bottom:12px; }
+  .item .ic { width:44px; height:44px; border-radius:50%; background:#f6efd8; display:flex; align-items:center; justify-content:center; font-size:22px; flex:none; }
+  .item .tx { flex:1; min-width:0; }
+  .item .tx b { display:block; font-size:15px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .item .tx small { color:var(--sub); font-size:12.5px; }
+  .item .x { border:0; background:none; color:var(--sub); font-size:19px; cursor:pointer; padding:6px; }
+  .empty { text-align:center; color:var(--sub); font-size:14px; padding:30px 0; }
+  .form { display:grid; gap:10px; }
+  input, select, textarea { width:100%; font-family:inherit; font-size:15px; padding:13px 16px; border:1px solid var(--line); border-radius:16px; background:#fffefa; color:var(--ink); }
+  .grid2 { display:grid; grid-template-columns:2fr 1fr; gap:8px; }
+  .hint { color:var(--sub); font-size:12.5px; margin:6px 2px 0; }
+
+  /* 하단 메뉴 */
+  nav { position:fixed; left:0; right:0; bottom:0; padding:0 18px calc(env(safe-area-inset-bottom) + 12px); pointer-events:none; }
+  nav .bar { pointer-events:auto; max-width:444px; margin:0 auto; display:flex; justify-content:space-around; background:var(--card); border-radius:26px; box-shadow:0 8px 22px rgba(96,72,28,.2); padding:8px 10px; }
+  nav button { flex:1; border:0; background:none; padding:6px 0 4px; display:flex; flex-direction:column; align-items:center; gap:3px; color:#a49c86; font-size:11px; font-family:inherit; cursor:pointer; }
+  nav button.on { color:var(--navy); font-weight:700; }
+  nav svg { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
 </style>
 </head>
 <body>
 <main>
-  <h1>🍚 오늘 뭐 먹지?</h1>
-  <div class="sub">회사 근처 식당 중에서 골라드려요. 최근 <span id="daysLabel">5</span>일 안에 먹은 곳은 빼고요.</div>
 
-  <section>
-    <h2>오늘 땡기는 카테고리</h2>
-    <div class="chips" id="cats"></div>
-    <button class="main" id="pick">추천받기</button>
-  </section>
+  <!-- 추천 -->
+  <div class="view on" id="v-home">
+    <h1>오늘 뭐 먹지?</h1>
+    <p class="lead">회사 근처 식당 중에서 골라드려요. 최근 <span id="daysLabel">5</span>일 안에 먹은 곳은 빼고요.</p>
 
-  <section id="result">
-    <div class="top">
-      <div class="emoji" id="rEmoji"></div>
+    <div class="tabs" id="tabs"></div>
+    <div class="bubbles" id="bubbles"></div>
+
+    <button class="pill navy" id="pick" style="margin-top:22px">추천받기</button>
+
+    <div class="card" id="result">
+      <div class="pic" id="rPic"></div>
       <div class="name" id="rName"></div>
       <div class="desc" id="rDesc"></div>
       <div class="tags" id="rTags"></div>
-    </div>
-    <div class="body">
       <ul class="menus" id="rMenus"></ul>
       <div class="note" id="rNote"></div>
       <div class="row">
-        <button class="ghost" id="again">🔄 다른 곳</button>
-        <button class="ghost" id="eat" style="background:var(--accent);color:#fff;border-color:var(--accent)">✅ 여기서 먹을래요</button>
+        <button class="pill line" id="again">다른 곳</button>
+        <button class="pill brown" id="eat">여기서 먹을래요</button>
       </div>
       <a class="map" id="rMap" target="_blank" rel="noopener">카카오맵에서 보기 ›</a>
     </div>
-  </section>
+  </div>
 
-  <section>
-    <h2>최근 먹은 곳</h2>
-    <ul id="history"></ul>
-  </section>
+  <!-- 기록 -->
+  <div class="view" id="v-history">
+    <h1>먹은 기록</h1>
+    <p class="lead">최근 <span id="daysLabel2">5</span>일 안에 먹은 곳은 추천에서 빠져요.</p>
+    <div id="history"></div>
+    <button class="pill line small" id="clearHist" style="margin-top:8px">기록 지우기</button>
+  </div>
 
-  <section>
-    <details id="manage">
-      <summary>식당 목록 관리 (<span id="count">0</span>곳)</summary>
-      <div style="margin-top:14px">
-        <div class="addrow">
-          <input id="newName" placeholder="식당 이름">
-          <select id="newCat"></select>
-        </div>
-        <button class="ghost" id="add" style="width:100%">추가</button>
-        <p class="sub" style="margin:14px 0 6px">여러 곳 한번에 추가 (한 줄에 <b>이름, 카테고리</b>)</p>
-        <textarea id="bulk" rows="4" placeholder="김밥천국, 분식&#10;봉추찜닭, 한식"></textarea>
-        <button class="ghost" id="bulkAdd" style="width:100%;margin-top:8px">한번에 추가</button>
-        <ul id="list" style="margin-top:14px"></ul>
-        <div class="tools">
-          <button class="ghost" id="clearHist">먹은 기록 지우기</button>
-        </div>
-      </div>
-    </details>
-  </section>
+  <!-- 식당 -->
+  <div class="view" id="v-list">
+    <h1>식당 <span id="count" style="color:var(--sub);font-weight:600">0</span></h1>
+    <p class="lead">추천에 쓰이는 식당 목록이에요. 안 가는 곳은 ✕로 지워 주세요.</p>
+    <div class="card form">
+      <div class="grid2"><input id="newName" placeholder="식당 이름"><select id="newCat"></select></div>
+      <button class="pill brown small" id="add" style="justify-self:start">추가</button>
+      <div class="hint">여러 곳 한번에 (한 줄에 <b>이름, 카테고리</b>)</div>
+      <textarea id="bulk" rows="3" placeholder="김밥천국, 분식&#10;봉추찜닭, 한식"></textarea>
+      <button class="pill line small" id="bulkAdd" style="justify-self:start">한번에 추가</button>
+    </div>
+    <div style="height:18px"></div>
+    <div id="list"></div>
+  </div>
 </main>
+
+<nav><div class="bar">
+  <button class="on" data-v="home"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg>추천</button>
+  <button data-v="history"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>기록</button>
+  <button data-v="list"><svg viewBox="0 0 24 24"><path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11"/><circle cx="4.5" cy="6.5" r=".9"/><circle cx="4.5" cy="12" r=".9"/><circle cx="4.5" cy="17.5" r=".9"/></svg>식당</button>
+</div></nav>
 
 <script>
 const CATS = ["한식","중식","일식","양식","분식","국물","면","고기","샐러드·가벼운","기타"];
-const EMOJI = {"한식":"🍚","중식":"🥟","일식":"🍣","양식":"🍝","분식":"🍢","국물":"🍲","면":"🍜","고기":"🥩","샐러드·가벼운":"🥗","기타":"🍽️"};
+const EMOJI = {"한식":"🍚","중식":"🥟","일식":"🍣","양식":"🍝","분식":"🍢","국물":"🍲","면":"🍜","고기":"🥩","샐러드·가벼운":"🥗","기타":"🍽️","아무거나":"🎲"};
 const EXCLUDE_DAYS = 5;
 const KEY_R = "lunch.restaurants", KEY_H = "lunch.history";
 
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
-let restaurants = load(KEY_R, []);   // [{name, cat}]
+let restaurants = load(KEY_R, []);   // [{name, cat, m, d, s, u, k}]
 let history = load(KEY_H, []);       // [{name, date:"YYYY-MM-DD"}]
 let selected = "아무거나";
 let shown = new Set();               // 이번 추천 세션에서 이미 보여준 곳
 let current = null;
 
 const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
 const daysAgo = s => Math.round((new Date(today()) - new Date(s)) / 86400000);
 
-$("daysLabel").textContent = EXCLUDE_DAYS;
+$("daysLabel").textContent = $("daysLabel2").textContent = EXCLUDE_DAYS;
+
+/* 화면 전환 */
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "v-" + b.dataset.v));
+  window.scrollTo(0, 0);
+});
 
 function renderCats() {
-  $("cats").innerHTML = "";
-  ["아무거나", ...CATS].forEach(c => {
-    const b = document.createElement("button");
-    b.className = "chip" + (c === selected ? " on" : "");
-    b.textContent = c;
-    b.onclick = () => { selected = c; shown.clear(); renderCats(); };
-    $("cats").appendChild(b);
-  });
+  $("tabs").innerHTML = ["아무거나", ...CATS].map(c =>
+    `<button class="tab${c === selected ? " on" : ""}" data-c="${esc(c)}">${esc(c)}</button>`).join("");
+  $("tabs").querySelectorAll(".tab").forEach(b => b.onclick = () => { selected = b.dataset.c; shown.clear(); renderCats(); });
+  const sel = $("tabs").querySelector(".on");
+  if (sel) $("tabs").scrollTo({ left: sel.offsetLeft - 60, behavior: "smooth" });
+  // 선택한 카테고리와 양옆 2개를 동그라미로 미리보기
+  const all = ["아무거나", ...CATS], i = Math.max(1, Math.min(all.length - 2, all.indexOf(selected)));
+  $("bubbles").innerHTML = [all[i-1], all[i], all[i+1]].map(c =>
+    `<div class="bubble"><i>${EMOJI[c]}</i>${esc(c)}</div>`).join("");
   $("newCat").innerHTML = CATS.map(c => `<option>${c}</option>`).join("");
 }
 
@@ -141,15 +180,11 @@ function recentNames() {
 
 function pick() {
   const inCat = restaurants.filter(r => selected === "아무거나" || r.cat === selected);
-  if (!inCat.length) return showResult(null, "이 카테고리에 등록된 식당이 없어요. 아래 '식당 목록 관리'에서 추가해 주세요.");
+  if (!inCat.length) return showResult(null, "이 카테고리에 등록된 식당이 없어요. '식당' 탭에서 추가해 주세요.");
   const recent = recentNames();
   let pool = inCat.filter(r => !recent.has(r.name) && !shown.has(r.name));
   let note = "";
-  if (!pool.length) {
-    // 최근 먹은 곳 제외 + 이미 보여준 곳 제외하면 없을 때: 보여준 기록 초기화
-    shown.clear();
-    pool = inCat.filter(r => !recent.has(r.name));
-  }
+  if (!pool.length) { shown.clear(); pool = inCat.filter(r => !recent.has(r.name)); }
   if (!pool.length) { pool = inCat; note = `이 카테고리는 전부 최근 ${EXCLUDE_DAYS}일 안에 드셨어요. 그래도 골라봤어요!`; }
   const r = pool[Math.floor(Math.random() * pool.length)];
   shown.add(r.name);
@@ -159,14 +194,14 @@ function pick() {
 function showResult(r, note) {
   current = r;
   $("result").style.display = "block";
-  $("rEmoji").textContent = r ? (EMOJI[r.cat] || "🍽️") : "😢";
+  $("rPic").textContent = r ? (EMOJI[r.cat] || "🍽️") : "😢";
   $("rName").textContent = r ? r.name : "추천할 곳이 없어요";
   $("rDesc").textContent = r ? (r.d || "") : "";
   const tags = [];
   if (r) {
     tags.push(r.cat);
-    if (r.k !== undefined) tags.push(r.k < 30 ? "🏢 같은 건물" : `🚶 ${r.k}m`);
-    if (r.s) tags.push(`⭐ ${r.s}${r.n ? ` (${r.n})` : ""}`);
+    if (r.k !== undefined) tags.push(r.k < 30 ? "같은 건물" : `도보 ${r.k}m`);
+    if (r.s) tags.push(`★ ${r.s}`);
   }
   $("rTags").innerHTML = tags.map(t => `<span class="tag">${esc(t)}</span>`).join("");
   $("rMenus").innerHTML = r && r.m && r.m.length
@@ -176,27 +211,30 @@ function showResult(r, note) {
   $("rMap").style.display = r && r.u ? "" : "none";
   if (r && r.u) $("rMap").href = "https://place.map.kakao.com/" + r.u;
   $("eat").style.display = $("again").style.display = r ? "" : "none";
+  $("result").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function renderHistory() {
-  const items = [...history].reverse().slice(0, 7);
+  const items = [...history].reverse().slice(0, 30);
+  const catOf = n => (restaurants.find(r => r.name === n) || {}).cat;
   $("history").innerHTML = items.length ? items.map(h => {
     const d = daysAgo(h.date);
-    return `<li><span>${esc(h.name)}</span><small>${d === 0 ? "오늘" : d + "일 전"}</small></li>`;
+    return `<div class="item"><div class="ic">${EMOJI[catOf(h.name)] || "🍽️"}</div>
+      <div class="tx"><b>${esc(h.name)}</b><small>${d === 0 ? "오늘" : d + "일 전"} · ${esc(h.date)}</small></div></div>`;
   }).join("") : `<div class="empty">아직 기록이 없어요</div>`;
 }
 
 function renderList() {
   $("count").textContent = restaurants.length;
   $("list").innerHTML = restaurants.length ? restaurants.map((r, i) =>
-    `<li><span>${esc(r.name)}<small>${esc(r.cat)}</small></span><button data-i="${i}" title="삭제">✕</button></li>`
+    `<div class="item"><div class="ic">${EMOJI[r.cat] || "🍽️"}</div>
+      <div class="tx"><b>${esc(r.name)}</b><small>${esc(r.cat)}${r.k !== undefined ? " · " + (r.k < 30 ? "같은 건물" : r.k + "m") : ""}</small></div>
+      <button class="x" data-i="${i}" title="삭제">✕</button></div>`
   ).join("") : `<div class="empty">식당을 추가해 주세요</div>`;
-  $("list").querySelectorAll("button").forEach(b => b.onclick = () => {
+  $("list").querySelectorAll(".x").forEach(b => b.onclick = () => {
     restaurants.splice(+b.dataset.i, 1); save(KEY_R, restaurants); renderList();
   });
 }
-
-const esc = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 function addRestaurant(name, cat) {
   name = name.trim(); cat = (cat || "기타").trim();
@@ -224,7 +262,6 @@ $("bulkAdd").onclick = () => {
 };
 $("clearHist").onclick = () => { if (confirm("먹은 기록을 모두 지울까요?")) { history = []; save(KEY_H, history); renderHistory(); } };
 
-
 // 개인 링크(#z=...)로 열면 식당 목록을 가져와 저장한다. 목록은 주소의 # 뒷부분에만 있어 서버로 전송되지 않는다.
 const b64bytes = t => Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
 async function importFromHash() {
@@ -249,7 +286,10 @@ async function importFromHash() {
 }
 
 renderCats(); renderHistory(); renderList();
-importFromHash().then(() => { renderList(); if (!restaurants.length) $("manage").open = true; });
+importFromHash().then(() => {
+  renderList(); renderHistory();
+  if (!restaurants.length) document.querySelector('nav button[data-v="list"]').click();
+});
 </script>
 </body>
 </html>
